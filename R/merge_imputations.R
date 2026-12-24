@@ -122,7 +122,18 @@ merge_imputations <- function(dat, imp, ori = NULL, summary = c("none", "dens", 
     was_imputed <- !vapply(imp$method, sjmisc::is_empty, logical(1))
   } else {
     imputations <- if (is_amelia) imp$imputations else imp
-    imputations <- unname(imputations)
+    # Amelia stores `NA` instead of a data frame for a failed imputation
+    failed <- vapply(imputations, function(x) is.null(dim(x)), logical(1))
+    if (all(failed)) {
+      stop("`imp` contains no imputed data frames.", call. = FALSE)
+    }
+    if (any(failed)) {
+      warning(
+        sprintf("%i of %i imputations in `imp` failed and are ignored.", sum(failed), length(failed)),
+        call. = FALSE
+      )
+    }
+    imputations <- unname(imputations[!failed])
     # `amelia` and list objects have no method, all variables with missings
     # in the original data are merged
     was_imputed <- vapply(dat, anyNA, logical(1))

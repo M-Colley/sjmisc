@@ -38,3 +38,18 @@ test_that("merge_imputations matches list input by variable name", {
   partial <- lapply(imp_list, function(d) d[, c("age", "bmi")])
   expect_error(merge_imputations(mice::nhanes, partial), "hyp, chl")
 })
+
+test_that("merge_imputations ignores failed amelia imputations", {
+  dat <- data.frame(x = c(1.5, NA, 3), y = 1:3)
+  filled <- function(value) replace(dat, is.na(dat), value)
+  # Amelia stores `NA` if the covariance matrix of an imputation is not invertible
+  imp <- structure(
+    list(imputations = list(imp1 = filled(2), imp2 = NA, imp3 = filled(4))),
+    class = "amelia"
+  )
+  expect_warning(out <- merge_imputations(dat, imp), "1 of 3 imputations")
+  expect_identical(out, data.frame(x = c(1.5, 3, 3)))
+
+  imp$imputations <- list(imp1 = NA)
+  expect_error(merge_imputations(dat, imp), "no imputed data frames")
+})
